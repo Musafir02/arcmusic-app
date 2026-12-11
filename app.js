@@ -3,34 +3,34 @@ const versionBadge = document.getElementById('version-badge');
 const downloadArm64 = document.getElementById('download-arm64');
 const downloadArm7 = document.getElementById('download-arm7');
 
-let arm64Url = `https://github.com/${repo}/releases`;
-let arm7Url = `https://github.com/${repo}/releases`;
-
 async function fetchLatestRelease() {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
     try {
-        const response = await fetch(`https://api.github.com/repos/${repo}/releases/latest`);
-        if (response.ok) {
-            const data = await response.json();
-            versionBadge.textContent = `Latest: ${data.tag_name}`;
-            const assets = data.assets || [];
-            const arm64 = assets.find(asset => asset.name.includes('arm64-v8a'));
-            const arm7 = assets.find(asset => asset.name.includes('armeabi-v7a'));
-            if (arm64) arm64Url = arm64.browser_download_url;
-            if (arm7) arm7Url = arm7.browser_download_url;
+        const response = await fetch(
+            'https://api.github.com/repos/' + repo + '/releases/latest',
+            { signal: controller.signal },
+        );
+        if (!response.ok) return;
+        const data = await response.json();
+        if (typeof data.tag_name !== 'string' || !data.tag_name.trim()) return;
+        versionBadge.textContent = 'Latest: ' + data.tag_name;
+        const assets = Array.isArray(data.assets) ? data.assets : [];
+        for (const [abi, link] of [['arm64-v8a', downloadArm64], ['armeabi-v7a', downloadArm7]]) {
+            const asset = assets.find(item =>
+                typeof item?.name === 'string' &&
+                item.name.includes(abi) && item.name.endsWith('.apk') &&
+                typeof item.browser_download_url === 'string' &&
+                item.browser_download_url.startsWith('https://github.com/' + repo + '/releases/download/'),
+            );
+            if (asset) link.href = asset.browser_download_url;
         }
-    } catch (_) {
+    } catch {
+        return;
+    } finally {
+        clearTimeout(timeout);
     }
 }
-
-downloadArm64.addEventListener('click', (e) => {
-    e.preventDefault();
-    window.location.href = arm64Url;
-});
-
-downloadArm7.addEventListener('click', (e) => {
-    e.preventDefault();
-    window.location.href = arm7Url;
-});
 
 fetchLatestRelease();
 
@@ -60,7 +60,13 @@ const nextBtn = document.getElementById('carousel-next');
 const dotsContainer = document.getElementById('carousel-dots');
 const wrapper = document.getElementById('carousel-wrapper');
 const progressBar = document.getElementById('carousel-progress-bar');
+const carousel = document.getElementById('showcase');
+const rotation = document.getElementById('carousel-rotation');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const AUTO_DELAY = 4000;
+let rotationEnabled = !reducedMotion.matches;
+let hovered = false;
+let focused = false;
 
 let activeIndex = 0;
 let autoSlideInterval = null;
@@ -70,9 +76,9 @@ let touchEndX = 0;
 function createDots() {
     dotsContainer.innerHTML = '';
     slides.forEach((_, index) => {
-        const dot = document.createElement('div');
+        const dot = document.createElement('button');
         dot.classList.add('carousel-dot');
-        dot.setAttribute('role', 'button');
+        dot.type = 'button';
         dot.setAttribute('aria-label', `Go to screenshot ${index + 1}`);
         if (index === activeIndex) dot.classList.add('active');
         dot.addEventListener('click', () => goToSlide(index));
@@ -108,8 +114,8 @@ function updateCarousel() {
 
     dotsContainer.querySelectorAll('.carousel-dot').forEach((dot, i) => {
         dot.classList.toggle('active', i === activeIndex);
+        dot.setAttribute('aria-current', i === activeIndex ? 'true' : 'false');
     });
-    restartProgress();
 }
 
 function goToSlide(index) {
@@ -121,14 +127,27 @@ function goToSlide(index) {
 function nextSlide() { goToSlide(activeIndex + 1); }
 function prevSlide() { goToSlide(activeIndex - 1); }
 
-function startAutoSlide() {
+function resetAutoSlide() {
+    clearInterval(autoSlideInterval);
+    rotation.textContent = rotationEnabled ? 'Pause slideshow' : 'Play slideshow';
+    if (!rotationEnabled || hovered || focused || document.hidden) {
+        progressBar.style.transition = 'none';
+        progressBar.style.width = '0%';
+        return;
+    }
+    restartProgress();
     autoSlideInterval = setInterval(nextSlide, AUTO_DELAY);
 }
 
-function resetAutoSlide() {
-    clearInterval(autoSlideInterval);
-    startAutoSlide();
-}
+rotation.addEventListener('click', () => {
+    rotationEnabled = !rotationEnabled;
+    resetAutoSlide();
+});
+reducedMotion.addEventListener('change', event => {
+    if (event.matches) rotationEnabled = false;
+    resetAutoSlide();
+});
+document.addEventListener('visibilitychange', resetAutoSlide);
 
 prevBtn.addEventListener('click', prevSlide);
 nextBtn.addEventListener('click', nextSlide);
@@ -139,8 +158,22 @@ slides.forEach((slide, index) => {
     });
 });
 
-wrapper.addEventListener('mouseenter', () => clearInterval(autoSlideInterval));
-wrapper.addEventListener('mouseleave', resetAutoSlide);
+carousel.addEventListener('mouseenter', () => {
+    hovered = true;
+    resetAutoSlide();
+});
+carousel.addEventListener('mouseleave', () => {
+    hovered = false;
+    resetAutoSlide();
+});
+carousel.addEventListener('focusin', () => {
+    focused = true;
+    resetAutoSlide();
+});
+carousel.addEventListener('focusout', event => {
+    focused = carousel.contains(event.relatedTarget);
+    resetAutoSlide();
+});
 
 wrapper.addEventListener('touchstart', (e) => {
     touchStartX = e.changedTouches[0].screenX;
@@ -155,11 +188,14 @@ wrapper.addEventListener('touchend', (e) => {
     }
 }, { passive: true });
 
-document.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowRight') nextSlide();
-    if (e.key === 'ArrowLeft') prevSlide();
+carousel.addEventListener('keydown', event => {
+    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+    event.preventDefault();
+    if (event.key === 'ArrowRight') nextSlide();
+    else prevSlide();
 });
 
+carousel.classList.add('carousel-ready');
 createDots();
 updateCarousel();
-startAutoSlide();
+resetAutoSlide();

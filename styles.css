@@ -508,6 +508,8 @@ body::before {
 }
 
 .carousel-dot {
+    border: 0;
+    padding: 0;
     width: 7px;
     height: 7px;
     border-radius: 50%;
@@ -614,15 +616,39 @@ body::before {
     font-size: 13px;
 }
 
-.reveal {
-    opacity: 0;
-    transform: translateY(26px);
-    transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1), transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+.reveal.visible {
+    animation: fadeInUp 0.65s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-.reveal.visible {
+.carousel-rotation {
+    display: none;
+    margin: 12px auto 0;
+    border: 1px solid currentColor;
+    border-radius: 6px;
+    padding: 6px 12px;
+    color: inherit;
+    background: transparent;
+    cursor: pointer;
+}
+
+.carousel-ready .carousel-rotation {
+    display: block;
+}
+
+.showcase-section:not(.carousel-ready) .carousel-slide:not(:first-child),
+.showcase-section:not(.carousel-ready) .carousel-nav,
+.showcase-section:not(.carousel-ready) .carousel-progress {
+    display: none;
+}
+
+.showcase-section:not(.carousel-ready) .carousel-slide:first-child {
     opacity: 1;
-    transform: translateY(0);
+}
+
+.carousel-dot:focus-visible,
+.carousel-rotation:focus-visible {
+    outline: 2px solid var(--ember);
+    outline-offset: 3px;
 }
 
 .features-grid .feature-card:nth-child(2) { transition-delay: 0.08s; }
