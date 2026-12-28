@@ -15,13 +15,15 @@ async function fetchLatestRelease() {
         const data = await response.json();
         if (typeof data.tag_name !== 'string' || !data.tag_name.trim()) return;
         versionBadge.textContent = 'Latest: ' + data.tag_name;
+        const version = data.tag_name.trim().replace(/^v/, '');
         const assets = Array.isArray(data.assets) ? data.assets : [];
         for (const [abi, link] of [['arm64-v8a', downloadArm64], ['armeabi-v7a', downloadArm7]]) {
             const asset = assets.find(item =>
                 typeof item?.name === 'string' &&
-                item.name.includes(abi) && item.name.endsWith('.apk') &&
+                item.name === `arcmusic-${version}-${abi}.apk` &&
                 typeof item.browser_download_url === 'string' &&
-                item.browser_download_url.startsWith('https://github.com/' + repo + '/releases/download/'),
+                item.browser_download_url.startsWith('https://github.com/' + repo + '/releases/download/') &&
+                item.browser_download_url.split('/').pop().replace(/%2b/gi, '+') === item.name,
             );
             if (asset) link.href = asset.browser_download_url;
         }

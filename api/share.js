@@ -11,8 +11,7 @@ const SHARE_ID = /^[a-z0-9]{8}$/;
 const SITE = 'https://arc-music.tech';
 const DEFAULT_OG_IMAGE = `${SITE}/og-image.png`;
 const ANDROID_PACKAGE = 'com.arcmusic.arcmusic';
-const RELEASES_PAGE = 'https://github.com/Musafir02/arcmusic-app/releases/latest';
-const GITHUB_API = 'https://api.github.com/repos/Musafir02/arcmusic-app/releases/latest';
+const DOWNLOAD_PAGE = `${SITE}/#download`;
 const MAX_LISTED_SONGS = 50;
 
 const STYLE = `
@@ -335,7 +334,7 @@ function renderShare(share, id) {
         <p class="meta">${esc(metaLine)}</p>
         <div class="actions">
             <a id="open-btn" class="btn btn-primary" href="arcmusic://s/${id}">Open in ArcMusic</a>
-            <a id="dl-btn" class="btn btn-ghost" href="${RELEASES_PAGE}">Download ArcMusic</a>
+            <a id="dl-btn" class="btn btn-ghost" href="${DOWNLOAD_PAGE}">Download ArcMusic</a>
         </div>
         <p class="hint" id="hint">App didn't open? Tap "Download ArcMusic" to install it.</p>
 ${list}`;
@@ -356,13 +355,6 @@ ${list}`;
             }
             setTimeout(function () { hint.style.display = 'block'; }, 1800);
         });
-        fetch('${GITHUB_API}').then(function (r) {
-            return r.json();
-        }).then(function (d) {
-            var assets = (d && d.assets) || [];
-            var apk = assets.filter(function (a) { return /arm64-v8a/.test(a.name); })[0] || assets[0];
-            if (apk) dl.href = apk.browser_download_url;
-        }).catch(function () {});
     })();
 </script>`;
 
@@ -390,7 +382,7 @@ function renderNotFound() {
         <h1>This link is not available</h1>
         <p class="meta">It may have been mistyped or removed. Ask the sender for a fresh link.</p>
         <div class="actions">
-            <a class="btn btn-primary" href="${RELEASES_PAGE}">Download ArcMusic</a>
+            <a class="btn btn-primary" href="${DOWNLOAD_PAGE}">Download ArcMusic</a>
             <a class="btn btn-ghost" href="/">Visit homepage</a>
         </div>`,
         scriptHtml: '',
